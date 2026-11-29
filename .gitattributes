@@ -1,0 +1,4 @@
+# harness/common.py:file_hash() hashes raw bytes, so corpus_hash changes if git ever
+# rewrites line endings. MODEL_CARD.md records corpus_hash 6e449a2a1669 against the LF
+# form, and the instructor re-runs our code from a clone. Store and check out verbatim.
+* -text

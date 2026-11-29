@@ -1,0 +1,13 @@
+split=smoke  sessions=30  turns=71  memory_budget=768
+
+memory    gold in top-5     MRR   memory-dependent    other  mem tok/turn
+-------------------------------------------------------------------------
+M0               50.0%   0.458              0.0%  100.0%          16.6
+M2              100.0%   0.958            100.0%  100.0%          24.3
+
+by question type (gold citation in top-5)
+memory          T1        T2        T3        T4
+M0           100%      100%        0%        0% 
+M2           100%      100%      100%      100% 
+
+M2 vs M0: fixed 12 turns, broke 0 turns

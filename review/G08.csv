@@ -1,0 +1,11 @@
+session_id,decision,reason
+G02-T1-01,accept,"PPC-364 is the right section for kidnapping in order to murder; the corpus text (imprisonment for life or rigorous imprisonment up to ten years, plus fine) matches the gold answer word for word and all four keywords hit a natural answer"
+G02-T1-02,accept,PPC-122 is the right section for collecting arms to wage war against Pakistan; the quoted penalty is the complete corpus text and the three keywords are fair
+G02-T2-01,fix,"Amount and citation SHC-140727 are right, but the answer must add that the High Court set aside that judgment and acquitted the appellants (para 17); as written it implies a live Rs.1,00,000 compensation order that no longer stands"
+G02-T2-02,accept,"SHC-148818 matches the case name, appeal number and 11.01.2021 date; paras 10 and 12 support set aside, acquittal and benefit of doubt exactly as the gold answer states"
+G02-T3-01,fix,"PPC-148 and the memory design are right, but the keyword 'does not specify' breaks marking: a fully correct s.148 answer (three years, or fine, or both) is scored wrong, while a wrong s.147 answer that hedges the fine passes; use keywords 148, three years, fine"
+G02-T3-02,accept,"Genuine memory test: the 'six people' fact sits four turns before the question and is outside the 2-turn window; PPC-391 (dacoity, five or more persons conjointly committing robbery) is the right section and the keywords are fair"
+G02-T4-01,accept,"Section 130 is named in turn 1 and asked about in turn 5, so memory is really needed; the amendment notes in PPC-130 list exactly the three laws given (1927, 1960, 1972) and the gold answer is complete"
+G02-T4-02,accept,"Turn 4 refers back to turn 1 without repeating the section number, so memory is genuinely needed; PPC-375A notes read 'Ins. by Act LVI of 2021, ss.3 & 4', matching the gold answer and the year keyword"
+G02-T5-01,accept,"Correctly unanswerable: the corpus holds the Contract Act 1872 but sections 76 to 123 are absent, so there is no CA-101 to answer from and abstain is the right reply"
+G02-T5-02,accept,"Correctly unanswerable: PECA 2016 is not one of the seven Acts, and the only judgment quoting PECA (SHC-138981) reproduces ss.20-21, not s.3, so abstain is the right reply"

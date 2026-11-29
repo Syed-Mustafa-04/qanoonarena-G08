@@ -1,0 +1,13 @@
+split=dev  sessions=100  turns=241  memory_budget=768
+
+memory    gold in top-5     MRR   memory-dependent    other  mem tok/turn
+-------------------------------------------------------------------------
+M0               48.8%   0.469              0.0%   97.5%          16.7
+M2               98.8%   0.941            100.0%   97.5%          24.9
+
+by question type (gold citation in top-5)
+memory          T1        T2        T3        T4
+M0            95%      100%        0%        0% 
+M2            95%      100%      100%      100% 
+
+M2 vs M0: fixed 40 turns, broke 0 turns
