@@ -121,13 +121,33 @@ versus PPC-457 (by night, fourteen years).
 
 ### Example 3: a case where our memory still fails
 
-Same conversation, `G08-T3-01`. Memory stores the corrected time correctly, but the
-retriever still ranks **PPC-454 first and PPC-457 second**, because "night" is one token
-against a query full of house-breaking and theft vocabulary. Memory has done its job —
-both candidate sections are in front of the model and the memory line says *night* — but
-nothing forces the model to apply the time fact rather than follow the first document.
-When it follows the document order, the result is error **E4**, and no change to the
-memory would prevent it; only the prompt or the fine-tuning can.
+Same conversation, `G08-T3-01`. The scored turn is turn 6: *"Taking the corrected time
+into account, which section of the Pakistan Penal Code, 1860 punishes the house-breaking I
+described, and what is the longest imprisonment it allows given why he broke in?"*
+Measured with `agent.probe`:
+
+| | retrieved top-5 | gold `PPC-457` |
+| --- | --- | --- |
+| M0 | PPC-445, PPC-453, PPC-456, PPC-454, PPC-460 | absent |
+| M2 | **PPC-454**, **PPC-457**, PPC-445, PPC-511, PPC-453 | rank 2 |
+
+Memory does its job: M2 pulls the gold section into the top-5 where M0 misses it entirely.
+But note **which** fact carried it. The `retrieval_hint` at turn 6 is the single word
+`theft` — and the word *night* appears nowhere in the retrieval query, because the turn-6
+message says only "the corrected time", and the hint rule in section 3 deliberately
+excludes `time` facts as BM25 noise.
+
+So the one fact that separates PPC-454 (by day, ten years) from PPC-457 (by night,
+fourteen years) never reaches the retriever at all. It reaches only the model, as a line
+in the memory text. Retrieval puts both candidates in front of the model and ranks the
+*wrong* one first; nothing in the pipeline forces the model to prefer the memory line over
+document order. If it follows the ranking, the result is error **E4**.
+
+This is a real cost of our own hint design, not an accident. Excluding `time` is right on
+average — times and dates add tokens that match every statute equally — and it is what
+takes memory-dependent retrieval from 0% to 100%. On this conversation it is exactly
+wrong. The fix is not a better memory: both sections are already retrieved. It is the
+prompt or the fine-tuning.
 
 The second, structural limit: on a single-turn question (all T1, most T5) memory is empty
 when `read` is called, so M2 is identical to M0 by construction. The one dev turn M2 still
