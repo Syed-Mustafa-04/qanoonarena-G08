@@ -1,0 +1,101 @@
+{
+  "group": "G08",
+  "split": "dev",
+  "config": "M2+A1",
+  "n_turns": 100,
+  "best": "none",
+  "summary": {
+    "none": {
+      "score": 90.6,
+      "accuracy": 0.86,
+      "citation_f1": 0.85,
+      "abstain_f1": 1.0,
+      "memory_recall": 0.9,
+      "efficiency": 1.0,
+      "tokens_per_turn": 1356.4,
+      "latency_p50_ms": 8527,
+      "latency_p95_ms": 16899,
+      "ungrounded_rate": 0.09,
+      "n_turns": 100
+    },
+    "flag": {
+      "score": 90.6,
+      "accuracy": 0.86,
+      "citation_f1": 0.85,
+      "abstain_f1": 1.0,
+      "memory_recall": 0.9,
+      "efficiency": 1.0,
+      "tokens_per_turn": 1356.4,
+      "latency_p50_ms": 8527,
+      "latency_p95_ms": 16899,
+      "ungrounded_rate": 0.09,
+      "n_turns": 100
+    },
+    "invalid": {
+      "score": 90.6,
+      "accuracy": 0.86,
+      "citation_f1": 0.85,
+      "abstain_f1": 1.0,
+      "memory_recall": 0.9,
+      "efficiency": 1.0,
+      "tokens_per_turn": 1356.4,
+      "latency_p50_ms": 8527,
+      "latency_p95_ms": 16899,
+      "ungrounded_rate": 0.09,
+      "n_turns": 100
+    },
+    "drop": {
+      "score": 90.6,
+      "accuracy": 0.86,
+      "citation_f1": 0.85,
+      "abstain_f1": 1.0,
+      "memory_recall": 0.9,
+      "efficiency": 1.0,
+      "tokens_per_turn": 1356.4,
+      "latency_p50_ms": 8527,
+      "latency_p95_ms": 16899,
+      "ungrounded_rate": 0,
+      "n_turns": 100
+    },
+    "block": {
+      "score": 83.49,
+      "accuracy": 0.8,
+      "citation_f1": 0.85,
+      "abstain_f1": 0.8163,
+      "memory_recall": 0.75,
+      "efficiency": 1.0,
+      "tokens_per_turn": 1356.4,
+      "latency_p50_ms": 8527,
+      "latency_p95_ms": 16899,
+      "ungrounded_rate": 0,
+      "n_turns": 100
+    }
+  },
+  "detail": {
+    "none": {
+      "turns_changed": 0,
+      "citations_dropped": 0,
+      "answers_blocked": 0
+    },
+    "flag": {
+      "turns_changed": 0,
+      "citations_dropped": 0,
+      "answers_blocked": 0
+    },
+    "invalid": {
+      "turns_changed": 0,
+      "citations_dropped": 0,
+      "answers_blocked": 0
+    },
+    "drop": {
+      "turns_changed": 9,
+      "citations_dropped": 9,
+      "answers_blocked": 0
+    },
+    "block": {
+      "turns_changed": 9,
+      "citations_dropped": 9,
+      "answers_blocked": 9
+    }
+  }
+}

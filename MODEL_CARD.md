@@ -92,13 +92,44 @@ Two observations worth making in the report:
    0.10–0.14. Whether that is learning or memorisation is answered by the dev score, not
    by this curve — see the results table below.
 
-## Results on the practice set (mean of 3 seeds)
-| Version | Score | Accuracy | Citation F1 |
-| --- | --- | --- | --- |
-| M0+A0 | _TODO Part D / Step 5_ | | |
-| M0+A1 | _TODO Part D / Step 5_ | | |
-| M2+A0 | _TODO Part D / Step 5_ | | |
-| M2+A1 | _TODO Part D / Step 5_ | | |
+## Results on the practice set
+
+Step 4 Part D, dev split (100 scored turns), **seed 13 only**. The 3-seed means the
+template asks for arrive with the Step 5 sweep; these are single-seed and the intervals
+below are bootstrap over turns within that one seed, not over seeds.
+
+| Version | Score | Accuracy | Citation F1 | Abstain F1 | Memory recall | tok/turn |
+| --- | --- | --- | --- | --- | --- | --- |
+| V1 M0+A0 (baseline) | 63.19 | 0.660 | 0.525 | 0.623 | 0.350 | 1695 |
+| V2 M2+A0 | 88.90 | 0.840 | **0.912** | 0.950 | 0.800 | 1388 |
+| V3 M0+A1 | 60.62 | 0.550 | 0.475 | 1.000 | 0.125 | 1604 |
+| V4 M2+A1 | **90.60** | **0.860** | 0.850 | 1.000 | **0.900** | 1356 |
+
+| Effect | Estimate | 95% CI |
+| --- | --- | --- |
+| memory (M2) | **+27.89** | [+21.63, +33.88] |
+| training (A1) | -0.21 | [-4.80, +4.46] |
+| interaction | +4.30 | [-4.67, +13.27] |
+
+`ungrounded_rate` is 0.000 for all four versions, with `QA_CITE_POLICY` at its default
+`drop` (`agent/cite_check.py:33`).
+
+**What A1 actually did.** The training effect on the composite score is indistinguishable
+from zero, and V3 (60.62) sits below the untrained baseline (63.19). But A1 is not inert:
+both A1 versions score `abstain_f1` of exactly 1.000, against 0.623 for V1. The adapter
+learned to refuse when the retrieved documents do not support an answer. Without memory
+that is a liability -- V3 abstains to a perfect abstain-F1 while accuracy falls 0.660 ->
+0.550 and memory recall collapses to 0.125. With memory supplying the facts the same
+caution pays: V4 keeps `abstain_f1` 1.000 *and* posts the best accuracy and memory recall
+of the four. The hypothesis that A1's value is conditional on M2 is what the interaction
+term measures, and on one seed its CI spans zero. Step 5 tests it.
+
+One cost: V2 beats V4 on citation F1 (0.912 vs 0.850). The adapter buys abstention and
+memory recall at some expense of citation precision.
+
+Run manifests, all four: `prompt_hash 20043fdea53f`, `config_hash f1c935f7080e`,
+`corpus_hash 6e449a2a1669`; the A1 runs carry `adapter_hash e9e86ac543bb`. Wall clock
+2776.8 / 2529.3 / 2292.0 / 2233.2 s for V1 / V2 / V3 / V4 on 2x Tesla T4.
 
 Single-seed smoke check run immediately after training (`M0+A1`, seed 13, first 8 dev
 conversations, 8 scored turns) — **not** the reported result, only a check that the
@@ -116,14 +147,51 @@ because none of those 8 turns is an abstain case. Note `latency_p50_ms` 9330 aga
 which matters for the efficiency term and for planning the Step 5 sweep.
 
 ## Known failure cases
-<!-- At least 3 examples where the trained model is wrong, with the error code (E1 to E8).
-     Fill from ERRORS.csv after Part D: run `python -m agent.errors_draft`, then verify
-     each row by hand. Candidates we already expect:
-       - G08-T3-01: PPC-454 ranked above PPC-457 despite the corrected "night" fact -> E4
-       - DEV-T1-0010 (PPC-332): single-turn question, memory empty by construction -> E3
-       - a hallucinated-id case -> E5, if cite_check's invalid_ids is non-empty anywhere
--->
-_TODO after Part D._
+
+From `ERRORS_draft.csv` (90 drafted rows over 109 failed turns), restricted to **V4
+M2+A1**, the submitted version. Answers quoted verbatim from
+`results/G08_M2+A1_dev_s13.pred.jsonl`.
+
+**1. `DEV-T1-0010` turn 1 -- E1, the gold document never reached the model.**
+Question: *"Which section of the Pakistan Penal Code, 1860 deals with hurt?"* Gold is
+`PPC-332` ("Hurt"). Retrieved top-5: `PPC-337I, PPC-337G, PPC-397, PPC-336B, PPC-337J` --
+`PPC-332` is absent. The model answered *"Section 336 of the Pakistan Penal Code, 1860
+deals with Hurt."* and **cited nothing**: it proposed a section outside `allowed_ids` and
+the `drop` policy removed the citation. This is a single-turn T1 question, so memory is
+empty by construction and M2 is identical to M0 -- no memory change can fix it. The cause
+is BM25: "hurt" matches a dozen sections in the 337 series more strongly than the general
+section 332.
+
+**2. `DEV-T1-0002` turn 1 and `DEV-T3-0058` turn 5 -- E5, two sections with the same
+title.** `TPA-63` and `TPA-70` are *both* titled "Accession to mortgaged property" in
+`harness/corpus/statutes.jsonl`. Gold is `TPA-63`; in both turns BM25 ranks `TPA-70`
+first and `TPA-63` second, and in both the model answered *"Section 70 of the Transfer of
+Property Act, 1882 ... Accession to mortgaged property"* citing `TPA-70`.
+
+`DEV-T3-0058` is the instructive one: it is memory-dependent, and memory did its job --
+the hint pulled `TPA-63` into the retrieved set at rank 2, where M0 would have missed it.
+Both candidates were in front of the model with identical headings, and it took the one
+ranked first. Nothing in the retrieval signal distinguishes them, so this is not a memory
+failure and not an adapter failure; it is a corpus ambiguity that only the answer text
+resolves.
+
+**3. `DEV-T4-0078` turn 4 -- E5, right document retrieved first, wrong one cited.**
+Question: *"Has this section been amended? Which law made the most recent change, and in
+which year?"* Gold `PPC-338H`, retrieved **at rank 1**. The model cited `PPC-126` (rank 5)
+and quoted its amendment note instead: *"Subs. by A. O., 1949, Sch., for 'India'."*
+against the correct *"Ins. by Act No II of 1997, s.7."* Retrieval and memory both
+succeeded; the generation step grounded itself in the wrong retrieved document.
+
+**Pattern.** Of 14 drafted M2+A1 rows, 11 are E5, and 8 of those are `DEV-T2-*` turns
+where the drafter's note says `CHECK BY HAND: content` -- the right document was retrieved
+*and* cited, but a content string was missing from the answer. Those are candidates for
+recoding during the human verification pass; E5 is the drafter's fall-through
+(`agent/errors_draft.py:167`), not a confident diagnosis.
+
+**No E4 anywhere, and that proves nothing.** E4 ("memory carried a value the user had
+corrected") cannot occur on dev: replaying M2 over all 100 dev sessions marks **zero**
+facts superseded, because the split contains no corrections. The supersede machinery is
+exercised only by `contrib/G08.jsonl`, which Part D did not run. See `MEMORY.md` section 5.
 
 ## Deviations
 None. `DEVIATIONS.md` is empty.

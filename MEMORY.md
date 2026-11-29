@@ -173,8 +173,37 @@ budget, so the budget never binds in practice. And **turn 2 abstains** rather th
 inventing a citation for "my supervisor will review it next week", which is the behaviour
 the abstain-F1 term rewards.
 
-<!-- TODO after Part D: paste the model answer for Example 2 (G08-T3-01, the correction)
-     from the turn spans, and confirm whether Example 3 actually produces E4. -->
+### What Part D showed about Examples 2 and 3
+
+**Example 3's mechanism is confirmed, on a different pair of sections.** `DEV-T3-0058`
+turn 5 is memory-dependent and reproduces the failure exactly. Gold is `TPA-63`; the hint
+pulled it into the retrieved set at rank 2, where M0 misses it entirely. But `TPA-63` and
+`TPA-70` carry the *same* title in the corpus -- both "Accession to mortgaged property" --
+BM25 ranked `TPA-70` first, and V4 answered *"Section 70 of the Transfer of Property Act,
+1882 (Accession to mortgaged property) applies."* citing `TPA-70`.
+
+That is the Example 3 claim verified against real model output on an evaluated split:
+memory succeeds, both candidates reach the model, and the model follows rank order.
+The same confusion also hits `DEV-T1-0002`, a single-turn question with no memory
+involved, which shows the cause is the corpus and not the memory.
+
+**Example 2's correction behaviour is NOT confirmed, and cannot be from Part D.** We
+replayed M2 over all 100 dev sessions and counted the facts it marks superseded: **zero**.
+The dev split contains no conversation in which the user corrects an earlier fact. So:
+
+- the supersede / `replaces` / `corrected` path never executed during the four dev runs;
+- `ERRORS_draft.csv` contains no E4 row, and that is a property of the data, not evidence
+  that our correction handling works. E4 fires only when memory feeds back a value the
+  user corrected, and there was nothing to correct.
+
+The only questions that exercise it are our own `contrib/G08.jsonl` -- `G08-T3-01` above.
+Confirming Example 2 end to end needs one short run with
+`--questions contrib/G08.jsonl`; until then, the correction logic is verified by the
+model-free probe and by the fact table shown above, not by model output.
+
+This is the honest limit of what Step 4 established, and it is worth stating in the report:
+the half of the M2 specification that reads *"updated when the user corrects a fact"* is
+the half the practice set does not test.
 
 ## 6. Settings we can vary (Step 5 memory experiment)
 
