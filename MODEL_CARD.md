@@ -94,46 +94,146 @@ Two observations worth making in the report:
 
 ## Results on the practice set
 
-Step 4 Part D, dev split (100 scored turns), **seed 13 only**. The 3-seed means the
-template asks for arrive with the Step 5 sweep; these are single-seed and the intervals
-below are bootstrap over turns within that one seed, not over seeds.
+Step 5 sweep: dev split, 100 scored turns per seed, **all three seeds (13, 42, 2026)** as
+fixed by `harness/config.yaml`. Brackets are 95% bootstrap CIs from
+`python -m harness.summarize --group G08 --split dev`; the LaTeX form is in
+`report/table_2x2.tex`.
 
 | Version | Score | Accuracy | Citation F1 | Abstain F1 | Memory recall | tok/turn |
 | --- | --- | --- | --- | --- | --- | --- |
-| V1 M0+A0 (baseline) | 63.19 | 0.660 | 0.525 | 0.623 | 0.350 | 1695 |
-| V2 M2+A0 | 88.90 | 0.840 | **0.912** | 0.950 | 0.800 | 1388 |
-| V3 M0+A1 | 60.62 | 0.550 | 0.475 | 1.000 | 0.125 | 1604 |
-| V4 M2+A1 | **90.60** | **0.860** | 0.850 | 1.000 | **0.900** | 1356 |
+| V1 M0+A0 (baseline) | 62.36 [55.08, 69.36] | 0.65 | 0.52 | 0.62 | 0.33 | 1697 |
+| V2 M2+A0 | **89.64** [84.21, 94.10] | **0.85** | **0.92** | 0.95 | 0.82 | 1389 |
+| V3 M0+A1 | 60.22 [54.98, 65.57] | 0.54 | 0.48 | **1.00** | 0.11 | 1605 |
+| V4 M2+A1 | 88.18 [83.99, 92.12] | 0.83 | 0.84 | **1.00** | **0.83** | 1357 |
 
 | Effect | Estimate | 95% CI |
 | --- | --- | --- |
-| memory (M2) | **+27.89** | [+21.63, +33.88] |
-| training (A1) | -0.21 | [-4.80, +4.46] |
-| interaction | +4.30 | [-4.67, +13.27] |
+| memory (M2) | **+27.69** | [+21.63, +33.45] |
+| training (A1) | -1.61 | [-5.76, +2.46] |
+| interaction | +0.71 | [-6.44, +7.57] |
 
-`ungrounded_rate` is 0.000 for all four versions, with `QA_CITE_POLICY` at its default
-`drop` (`agent/cite_check.py:33`).
+`ungrounded_rate` is 0.000 for all four versions on all three seeds, with `QA_CITE_POLICY`
+at its default `drop` (`agent/cite_check.py:33`).
 
-**What A1 actually did.** The training effect on the composite score is indistinguishable
-from zero, and V3 (60.62) sits below the untrained baseline (63.19). But A1 is not inert:
-both A1 versions score `abstain_f1` of exactly 1.000, against 0.623 for V1. The adapter
-learned to refuse when the retrieved documents do not support an answer. Without memory
-that is a liability -- V3 abstains to a perfect abstain-F1 while accuracy falls 0.660 ->
-0.550 and memory recall collapses to 0.125. With memory supplying the facts the same
-caution pays: V4 keeps `abstain_f1` 1.000 *and* posts the best accuracy and memory recall
-of the four. The hypothesis that A1's value is conditional on M2 is what the interaction
-term measures, and on one seed its CI spans zero. Step 5 tests it.
+**Memory is the whole effect.** +27.69 points with a CI nowhere near zero. Training is
+indistinguishable from zero and point-negative; the interaction is +0.71 with a CI six
+points wide on either side. The 2x2 is effectively a 1x2.
 
-One cost: V2 beats V4 on citation F1 (0.912 vs 0.850). The adapter buys abstention and
-memory recall at some expense of citation precision.
+### The seed-13 result did not replicate, and that is itself a finding
 
-Run manifests, all four: `prompt_hash 20043fdea53f`, `config_hash f1c935f7080e`,
-`corpus_hash 6e449a2a1669`; the A1 runs carry `adapter_hash e9e86ac543bb`. Wall clock
-2776.8 / 2529.3 / 2292.0 / 2233.2 s for V1 / V2 / V3 / V4 on 2x Tesla T4.
+Step 4 Part D ran seed 13 only. There V4 (90.60) beat V2 (88.90) and the interaction
+looked like +4.30, which we read as "A1's value is conditional on memory". Three seeds
+reverse the ordering and collapse the interaction to +0.71:
+
+| Version | s13 | s42 | s2026 | mean | spread |
+| --- | --- | --- | --- | --- | --- |
+| M0+A0 | 63.19 | 62.09 | 61.84 | 62.37 | 1.35 |
+| M0+A1 | 60.62 | 59.90 | 60.15 | 60.22 | 0.72 |
+| M2+A0 | 88.90 | 90.14 | 89.88 | 89.64 | 1.24 |
+| M2+A1 | 90.60 | **83.55** | 90.38 | 88.18 | **7.05** |
+
+M2+A1's spread is more than five times any other version's, driven by seed 42 (accuracy
+0.78 against 0.86 and 0.85). The adapter does not merely fail to help on average -- it
+makes the system less stable run to run. Decoding is `temperature: 0.2, top_p: 0.9`, so
+the seed is a genuine source of variance. Had we reported one seed we would have claimed
+an interaction effect that three seeds do not support.
+
+### Where each factor acts
+
+`accuracy_by_family`, from `report/dashboard.json` (3-seed means):
+
+| Family | M0+A0 | M0+A1 | M2+A0 | M2+A1 |
+| --- | --- | --- | --- | --- |
+| T1 single-turn | 0.92 | 0.90 | 0.92 | 0.90 |
+| T2 case law | 0.75 | 0.60 | 0.75 | 0.60 |
+| T3 multi-turn memory | 0.28 | 0.05 | **0.90** | **0.93** |
+| T4 amendment | 0.37 | 0.17 | 0.73 | 0.72 |
+| T5 abstain | 0.95 | 1.00 | 0.95 | 1.00 |
+
+Memory acts almost entirely on T3 (0.28 -> 0.90) and T4 (0.37 -> 0.73), the two families
+that need a fact from an earlier turn, and leaves T1, T2 and T5 unchanged to three
+decimals -- the correct null result for families with nothing to remember. A1 moves T2
+down 0.15 and T5 up 0.05 by the same amount in both memory conditions, so its effect there
+is additive and memory-independent. The only genuine interaction is on T3 (0.90 -> 0.93),
+which is three or four turns.
+
+**What A1 actually did.** Part D's reading was that A1 buys abstention: `abstain_f1` of
+1.000 against the baseline's 0.62, a liability without memory and an asset with it. The
+first half survives -- both A1 versions hold `abstain_f1` at exactly 1.000 on every seed.
+The second half does not: V4 does not beat V2 over three seeds, and the contrib run below
+shows the abstention does not generalise off the dev split at all.
+
+Read across the families, A1's trade is: refuse more (T5 0.95 -> 1.00), answer less fully
+(T2 0.75 -> 0.60), and collapse where the answer needs a remembered fact and memory is
+absent (T3 0.28 -> 0.05, T4 0.37 -> 0.17). That is a model trained to be terse and
+cautious on a 1851-example set of short answers. It is not a model that knows more law.
+
+### Ablation: memory helps because it rewrites the query, not because the model reads it
+
+`QA_M2_HINT=0` (`agent/memory/m2_facts.py:57`) zeroes `retrieval_hint` and changes nothing
+else: the fact table still goes into the prompt and `doc_ids` is still returned. Dev, seed
+13, 100 turns.
+
+| Run | retrieval query is | Score | Accuracy | Memory recall |
+| --- | --- | --- | --- | --- |
+| M2+A0, hint **off** | the user turn only | 51.56 | 0.53 | **0.025** |
+| M0+A0 baseline | user turn + last 2 user turns verbatim | 63.19 | 0.66 | 0.350 |
+| M2+A0, hint **on** | user turn + top-3 scored facts | **88.90** | **0.84** | **0.800** |
+| M2+A1, hint **off** | the user turn only | 63.15 | 0.54 | 0.100 |
+| M2+A1, hint **on** | user turn + top-3 scored facts | 90.60 | 0.86 | 0.900 |
+
+Memory recall falls 0.800 -> 0.025 while the facts are still sitting in the prompt. The
+model is not reading them. Essentially the whole 27.69-point memory effect is a
+*retrieval* effect: the facts matter because they change which five documents BM25
+returns, not because they are shown to the generator.
+
+One caveat on the framing. M0 is not "no memory": `agent/memory/m0_window.py:32` builds a
+hint from the last two user turns verbatim. So these rows are a ladder of query quality
+rather than a presence/absence contrast, and hint-off scores *below* the baseline because
+it is the only condition with no query steering at all. The honest statement of the result
+is that a targeted fact-based query beats a crude recent-text query by about 26 points,
+and a crude query beats none by about 12.
+
+### Our own questions (`contrib/G08.jsonl`) -- where the adapter breaks
+
+10 sessions, 10 scored turns, seed 13. These are the only questions in the project that
+contain user corrections; dev contains none (`MEMORY.md` section 5).
+
+| Version | Score | Accuracy | Citation F1 | Abstain F1 | Memory recall |
+| --- | --- | --- | --- | --- | --- |
+| M0+A0 | 56.00 | 0.60 | 0.50 | 0.67 | 0.00 |
+| M0+A1 | 43.00 | 0.30 | 0.38 | 0.67 | 0.00 |
+| M2+A0 | **89.42** | **0.90** | 0.83 | **1.00** | **0.75** |
+| M2+A1 | 52.75 | 0.40 | 0.50 | 0.67 | 0.25 |
+
+M2+A0 scores 89.42, consistent with its 89.64 on dev. **M2+A1 falls to 52.75** -- a
+37-point gap that appears nowhere on dev. It loses five of the ten turns that M2+A0 gets
+right, and its dev-set `abstain_f1` of 1.000 drops to 0.667 on questions it was not tuned
+against.
+
+**The supersede path fires.** `G08-T3-01` corrects the time of a burglary at turn 3
+("Sorry, I gave you the wrong time earlier... It happened at 3 at night, around 3 a.m.,
+not in the afternoon"). At turn 6 the memory block reads, byte-identically under A0 and
+A1:
+
+```
+Case facts the user gave earlier in this conversation:
+- [turn 3] time: 3 at night (corrected by the user; use this value)
+- [turn 3] time: 3 a.m
+- [turn 1] offence: theft
+- [turn 1] date: 14 August 2025
+- [turn 2] party: neighbour
+- [turn 1] place: Gulshan-e-Iqbal
+```
+
+The turn-1 fact "3 in the afternoon" is gone. This is the first direct evidence in the
+project that the supersede machinery runs against the live model, because no dev session
+triggers it. It does leave two surviving time facts from turn 3 rather than one; the
+flagged one scores higher and leads, so it costs about 8 tokens and no accuracy.
 
 Single-seed smoke check run immediately after training (`M0+A1`, seed 13, first 8 dev
-conversations, 8 scored turns) — **not** the reported result, only a check that the
-adapter loads and answers:
+conversations, 8 scored turns) -- **not** a reported result, only a check that the adapter
+loads and answers:
 
 ```json
 {"score": 63.12, "accuracy": 0.875, "citation_f1": 0.875, "abstain_f1": 0.0,
@@ -142,11 +242,11 @@ adapter loads and answers:
 ```
 
 `memory_recall` is 0.0 because this check ran with `--memory M0`; `abstain_f1` is 0.0
-because none of those 8 turns is an abstain case. Note `latency_p50_ms` 9330 against
-~5500 ms for the un-adapted base model — the adapter roughly doubles per-turn latency,
-which matters for the efficiency term and for planning the Step 5 sweep.
+because none of those 8 turns is an abstain case.
 
 ## Known failure cases
+
+### Dev split
 
 From `ERRORS_draft.csv` (90 drafted rows over 109 failed turns), restricted to **V4
 M2+A1**, the submitted version. Answers quoted verbatim from
@@ -188,10 +288,60 @@ where the drafter's note says `CHECK BY HAND: content` -- the right document was
 recoding during the human verification pass; E5 is the drafter's fall-through
 (`agent/errors_draft.py:167`), not a confident diagnosis.
 
-**No E4 anywhere, and that proves nothing.** E4 ("memory carried a value the user had
-corrected") cannot occur on dev: replaying M2 over all 100 dev sessions marks **zero**
-facts superseded, because the split contains no corrections. The supersede machinery is
-exercised only by `contrib/G08.jsonl`, which Part D did not run. See `MEMORY.md` section 5.
+**Dev has no E4, and that is a property of the data.** E4 ("memory carried a value the user had corrected") cannot occur on dev: replaying M2 over all 100 dev sessions marks **zero** facts superseded, because the split contains no corrections. The supersede machinery is exercised only by `contrib/G08.jsonl`, which Step 5 ran -- see below, and `MEMORY.md` section 5.
+
+### The five adapter failures on our own questions
+
+The contrib run isolates the adapter cleanly, because M2+A0 and M2+A1 share the memory
+state, the retrieval query and the retrieved set on every one of these turns. Where they
+differ, the adapter is the only thing that changed. All five are failures of **V4, the
+submitted version**, on turns V2 answers correctly.
+
+**4. `G08-T3-01` turn 6 -- E4, the only one in the project.** Memory carried
+`time: 3 at night (corrected by the user; use this value)` and gold `PPC-457`
+(house-breaking by night) was retrieved at **rank 2** under both versions. M2+A0 answered
+*"Section 457 ... because it occurred by night and was intended to commit theft. The
+longest imprisonment allowed is fourteen years"* -- correct, `memory_recall` 1. M2+A1
+answered *"Section 454 ... (Lurking house trespass or house-breaking in order to commit
+offence) ... The longest imprisonment it allows given why he broke in is ten years"* --
+`PPC-454` is the version **without** the night element, i.e. the model answered the
+question as originally asked and ignored the correction, with `memory_recall` 0. Memory
+held the corrected value and flagged it; the adapter overrode it. This is the E4 that
+could not occur on dev.
+
+**5. `G08-T5-01` turn 3 -- E6, a fabricated figure.** Gold is abstain: the Sindh Rented
+Premises Ordinance, 1979 is not in the corpus. M2+A0 abstained. M2+A1 answered *"The
+maximum rent increase a landlord in Karachi can impose each year is 10%."* -- a number
+with no source, citing nothing. The same adapter scores `abstain_f1` 1.000 on dev. The
+caution it learned is a property of the dev distribution, not a property of the model.
+
+**6. `G08-T1-01` turn 1 -- E8, degenerate repetition into a truncated output.** M2+A1
+emitted nested JSON that the parser captured whole (`parse_ok` 0, zero citations), and the
+text loops: *"a promise to give property or valuable security or interest in property or
+valuable security or interest in property or..."* until it hits `max_new_tokens: 384`.
+Latency 59.4 s against M2+A0's 14.4 s on the same turn. It also named section 18 of the
+Contract Act where gold is `CA-25`. **All three parse failures in the whole project have
+`tokens_out` exactly 384** -- `DEV-T4-0069` turn 4 under M2+A0 seed 42, and `G08-T1-01`
+under both A1 versions -- so every E8 we have is this one mechanism: a loop that runs into
+the generation cap. M0+A1 loops on the same question, so it is the adapter, not memory.
+
+**7. `G08-T2-01` turn 1 -- E3, right citation, answer too thin to score.** M2+A1 cited
+`SHC-137333` correctly and answered in 34 tokens: *"The court's decision: dismissed."*
+M2+A0 used 165 tokens and included the reasoning gold requires (a civil dispute converted
+into criminal proceedings). This is the T2 0.75 -> 0.60 drop in the family table, in one
+turn: the SFT set taught brevity and brevity loses content marks.
+
+**8. `G08-T4-01` turn 5 -- E2, an older amendment.** Gold: section 460 PPC was substituted
+by Act II of 1997, ss. 8 and 9. Both versions retrieved and cited `PPC-460`. M2+A0 gave
+Act II of 1997. M2+A1 gave *"the Pakistan Penal Code (Amdt.) Act, 1980 (21 of 1980),
+s. 2"* -- a real but superseded amendment from the same document's notes. Textbook E2.
+
+**What this changes about the error distribution.** `ERRORS_draft.csv` on dev gives
+`E5: 36, E3: 28, E7: 21, E1: 4, E6: 1` and **no E2, E4 or E8 at all**. Ten of our own
+questions produce one E4, one E6, one E8, one E2 and one E3. The dev split is not a
+representative sample of the ways this system fails; it simply never asks it to handle a
+correction, and it rarely catches the adapter looping. Any claim we make about failure
+modes from dev alone understates both.
 
 ## Deviations
 None. `DEVIATIONS.md` is empty.

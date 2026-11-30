@@ -1,0 +1,11 @@
+group_id,config,memory,adapter,seed,split,session_id,turn,family,correct,cite_precision,cite_recall,abstain_expected,abstained,memory_recall,ungrounded_cites,parse_ok,tokens_in,tokens_out,latency_ms,mem_tokens,failure_code
+G08,M2+A1,M2,A1,13,contrib,G08-T1-01,1,T1,0,0.0,0.0,0,0,,0,0,2004,384,59437,0,
+G08,M2+A1,M2,A1,13,contrib,G08-T1-02,1,T1,1,1.0,1.0,0,0,,0,1,1290,72,12153,0,
+G08,M2+A1,M2,A1,13,contrib,G08-T2-01,1,T2,0,1.0,1.0,0,0,,0,1,2105,34,8030,0,
+G08,M2+A1,M2,A1,13,contrib,G08-T2-02,1,T2,1,1.0,1.0,0,0,,0,1,1912,48,9508,0,
+G08,M2+A1,M2,A1,13,contrib,G08-T3-01,6,T3,0,0.0,0.0,0,0,0,0,1,1242,80,13122,98,
+G08,M2+A1,M2,A1,13,contrib,G08-T3-02,6,T3,0,0.0,0.0,0,0,0,0,1,1394,64,11039,101,
+G08,M2+A1,M2,A1,13,contrib,G08-T4-01,5,T4,0,1.0,1.0,0,0,0,0,1,945,100,15321,151,
+G08,M2+A1,M2,A1,13,contrib,G08-T4-02,5,T4,1,0.0,0.0,0,0,1,0,1,1386,84,14124,134,
+G08,M2+A1,M2,A1,13,contrib,G08-T5-01,3,T5,0,,,1,0,,0,1,2084,41,9114,65,
+G08,M2+A1,M2,A1,13,contrib,G08-T5-02,1,T5,1,,,1,1,,0,1,1568,31,6576,0,

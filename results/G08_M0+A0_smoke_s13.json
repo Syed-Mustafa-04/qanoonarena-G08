@@ -1,5 +1,5 @@
 {
-  "run_id": "G08_M0+A0_smoke_s13_20261129-151005",
+  "run_id": "G08_M0+A0_smoke_s13_20261129-181706",
   "group_id": "G08",
   "config": "M0+A0",
   "memory": "M0",
@@ -23,7 +23,7 @@
     "efficiency": 1.0,
     "tokens_per_turn": 1567,
     "latency_p50_ms": 13,
-    "latency_p95_ms": 20,
+    "latency_p95_ms": 19,
     "ungrounded_rate": 0,
     "n_turns": 30
   },

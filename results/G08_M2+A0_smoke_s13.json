@@ -1,5 +1,5 @@
 {
-  "run_id": "G08_M2+A0_smoke_s13_20261129-171702",
+  "run_id": "G08_M2+A0_smoke_s13_20261130-110635",
   "group_id": "G08",
   "config": "M2+A0",
   "memory": "M2",
@@ -8,24 +8,24 @@
   "split": "smoke",
   "config_hash": "f1c935f7080e",
   "adapter_hash": "none",
-  "backend": "hf",
+  "backend": "mock",
   "prompt_hash": "20043fdea53f",
   "corpus_hash": "6e449a2a1669",
   "n_sessions": 30,
-  "wall_clock_s": 887.3,
-  "python": "3.13.16",
+  "wall_clock_s": 4.2,
+  "python": "3.12.10",
   "summary": {
-    "score": 91.17,
-    "accuracy": 0.8667,
+    "score": 53.67,
+    "accuracy": 0.3667,
     "citation_f1": 0.9167,
-    "abstain_f1": 1.0,
-    "memory_recall": 0.8333,
+    "abstain_f1": 0.0,
+    "memory_recall": 0.5,
     "efficiency": 1.0,
-    "tokens_per_turn": 1400.3,
-    "latency_p50_ms": 8634,
-    "latency_p95_ms": 23015,
+    "tokens_per_turn": 1301.2,
+    "latency_p50_ms": 59,
+    "latency_p95_ms": 92,
     "ungrounded_rate": 0,
     "n_turns": 30
   },
-  "warning": ""
+  "warning": "MOCK BACKEND - not valid for submission"
 }

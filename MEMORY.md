@@ -173,7 +173,7 @@ budget, so the budget never binds in practice. And **turn 2 abstains** rather th
 inventing a citation for "my supervisor will review it next week", which is the behaviour
 the abstain-F1 term rewards.
 
-### What Part D showed about Examples 2 and 3
+### What Parts D and E showed about Examples 2 and 3
 
 **Example 3's mechanism is confirmed, on a different pair of sections.** `DEV-T3-0058`
 turn 5 is memory-dependent and reproduces the failure exactly. Gold is `TPA-63`; the hint
@@ -187,23 +187,49 @@ memory succeeds, both candidates reach the model, and the model follows rank ord
 The same confusion also hits `DEV-T1-0002`, a single-turn question with no memory
 involved, which shows the cause is the corpus and not the memory.
 
-**Example 2's correction behaviour is NOT confirmed, and cannot be from Part D.** We
-replayed M2 over all 100 dev sessions and counted the facts it marks superseded: **zero**.
-The dev split contains no conversation in which the user corrects an earlier fact. So:
+**Example 2's correction behaviour is now confirmed — by Step 5, not by Part D.**
+Part D could not confirm it: we replayed M2 over all 100 dev sessions and counted the facts
+it marks superseded, and the answer was **zero**. The dev split contains no conversation in
+which the user corrects an earlier fact, so the supersede / `replaces` / `corrected` path
+never executed during the four dev runs, and the absence of any E4 row in
+`ERRORS_draft.csv` is a property of the data rather than evidence that our correction
+handling works.
 
-- the supersede / `replaces` / `corrected` path never executed during the four dev runs;
-- `ERRORS_draft.csv` contains no E4 row, and that is a property of the data, not evidence
-  that our correction handling works. E4 fires only when memory feeds back a value the
-  user corrected, and there was nothing to correct.
+Step 5 ran `--questions contrib/G08.jsonl --split contrib`, and `G08-T3-01` fires it. At
+turn 6 the `memory_read` span carries, byte-identically under M2+A0 and M2+A1:
 
-The only questions that exercise it are our own `contrib/G08.jsonl` -- `G08-T3-01` above.
-Confirming Example 2 end to end needs one short run with
-`--questions contrib/G08.jsonl`; until then, the correction logic is verified by the
-model-free probe and by the fact table shown above, not by model output.
+```
+Case facts the user gave earlier in this conversation:
+- [turn 3] time: 3 at night (corrected by the user; use this value)
+- [turn 3] time: 3 a.m
+- [turn 1] offence: theft
+- [turn 1] date: 14 August 2025
+- [turn 2] party: neighbour
+- [turn 1] place: Gulshan-e-Iqbal
+```
 
-This is the honest limit of what Step 4 established, and it is worth stating in the report:
-the half of the M2 specification that reads *"updated when the user corrects a fact"* is
-the half the practice set does not test.
+The turn-1 fact "3 in the afternoon" is **gone**, the replacement is flagged, and the
+flagged fact leads the block because `_score` multiplies a corrected fact by 1.15
+(`agent/memory/m2_facts.py:276`). Example 2 is verified end to end against live model
+output, not only by the model-free probe.
+
+Two caveats worth keeping in the report:
+
+- **The write path leaves two facts, not one.** Turn 3 yields both `time: 3 at night
+  (corrected...)` and `time: 3 a.m` — the correction and a second extraction from the same
+  sentence. It costs about 8 tokens and the flagged one ranks first, so it changed no
+  answer here, but the deduplication is incomplete.
+- **Correct memory does not guarantee a correct answer.** On this very turn the gold
+  document `PPC-457` was retrieved at rank 2 under both versions, M2+A0 answered 457 and
+  fourteen years (correct), and M2+A1 answered `PPC-454` and ten years — the section
+  *without* the night element, i.e. it answered the question as originally asked. That is
+  the project's only E4, and the cause is the QLoRA adapter, not the memory: everything
+  upstream of `generate` was identical between the two runs. See `MODEL_CARD.md`,
+  "The five adapter failures on our own questions".
+
+So the half of the M2 specification that reads *"updated when the user corrects a fact"*
+is the half the practice set does not test at all, and the half our own questions found a
+real defect in — downstream of memory.
 
 ## 6. Settings we can vary (Step 5 memory experiment)
 
@@ -213,3 +239,26 @@ All read from the environment, so nothing in `harness/` is touched:
 `QA_M2_LLM` (0; `1` adds a backbone extraction call per turn, which the efficiency metric
 charges us for). The headline ablation is `QA_M2_HINT=0`, which keeps the fact table in
 the prompt but stops it steering retrieval.
+
+### Result of the `QA_M2_HINT=0` ablation (Step 5, dev, seed 13, 100 turns)
+
+| Run | the retrieval query is | Score | Accuracy | Memory recall |
+| --- | --- | --- | --- | --- |
+| M2+A0, hint **off** | the user turn only | 51.56 | 0.53 | **0.025** |
+| M0+A0 baseline | user turn + last 2 user turns verbatim | 63.19 | 0.66 | 0.350 |
+| M2+A0, hint **on** | user turn + top-3 scored facts | **88.90** | **0.84** | **0.800** |
+| M2+A1, hint **off** | the user turn only | 63.15 | 0.54 | 0.100 |
+| M2+A1, hint **on** | user turn + top-3 scored facts | 90.60 | 0.86 | 0.900 |
+
+`USE_HINT` gates only `retrieval_hint` (`agent/memory/m2_facts.py:265`); `text` and
+`doc_ids` are untouched. So in the hint-off rows the fact table is still in the prompt,
+and memory recall still falls from 0.800 to 0.025. **The model is not reading the facts.**
+Our entire memory gain is a retrieval effect: the facts matter because they change which
+five documents BM25 returns.
+
+One framing caveat. M0 is not "no memory" — `agent/memory/m0_window.py:32` sets
+`hint = " ".join(recent user turns)` with `window_turns: 2`. The three M2+A0 rows are
+therefore a ladder of *query quality*, not memory on/off, and hint-off lands below the
+baseline because it is the only condition with no query steering at all. Stated honestly:
+a targeted fact query beats a crude recent-text query by ~26 points, and a crude query
+beats no steering by ~12.
