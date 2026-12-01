@@ -11,3 +11,6 @@ data_sft*.jsonl
 report/*.aux
 report/*.log
 report/*.out
+
+# the instructor's secret test file - not our work, do not redistribute
+secret_test_questions.jsonl
