@@ -263,9 +263,18 @@ only.
 \section*{Contributions}
 \vspace{-0.3em}
 \begin{itemize}[leftmargin=*,nosep]
-\item Talha Qamar (i230013): \todo{what they built, ran and wrote}
-\item Hassan Abid (i230064): \todo{what they built, ran and wrote}
-\item Syed Mustafa (i230661): \todo{what they built, ran and wrote}
+\item Talha Qamar (i230013): built the M2 fact memory in
+  \texttt{agent/memory/m2\_facts.py} --- typed extraction, the Lecture~10 read-time
+  scoring, and the correction/supersede path --- and wrote \texttt{MEMORY.md}.
+  Labelled and verified 24 rows of \texttt{ERRORS.csv}.
+\item Hassan Abid (i230064): ran the QLoRA SFT (data build, leakage check, 464-step
+  training run) and wrote \texttt{MODEL\_CARD.md}; built the citation monitor
+  \texttt{agent/cite\_check.py} and the policy A/B in \texttt{agent/cite\_ab.py} that
+  selected \texttt{drop}. Labelled and verified 24 rows of \texttt{ERRORS.csv}.
+\item Syed Mustafa (i230661): ran the Step~5 sweep (4 versions $\times$ 3 seeds), the
+  \texttt{QA\_M2\_HINT} ablation and all twelve secret-test runs; built the dashboard
+  and trace bundles, and drafted this section. Labelled and verified 24 rows of
+  \texttt{ERRORS.csv}.
 \end{itemize}
 
 \appendix
