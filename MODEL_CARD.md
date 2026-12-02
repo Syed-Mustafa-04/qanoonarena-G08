@@ -3,7 +3,7 @@
 ## Adapter
 | Item | Value |
 | --- | --- |
-| Download link (Hugging Face or Google Drive) | _TODO: upload `adapters/a1` and paste the link_ |
+| Download link (Hugging Face or Google Drive) | <https://drive.google.com/drive/folders/1hxWW5Qh87wjlK9HCaAl2mOFXhp9faXkU?usp=drive_link> |
 | Base model | Qwen/Qwen3-4B-Instruct-2507 (from harness/config.yaml) |
 | Method | QLoRA SFT (A1 — no DPO; our lottery draw was M2 + A1) |
 | Adapter hash (from the run manifest `adapter_hash`) | **`e9e86ac543bb`** |
