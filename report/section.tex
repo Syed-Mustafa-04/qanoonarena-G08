@@ -186,35 +186,34 @@ spans. Gold is withheld, so we report no score for them.
 
 \begin{table}[h]
 \centering\footnotesize
-\caption{Labelled failures per version (codes E1--E8, from \texttt{ERRORS.csv}).}
+\caption{Labelled failures per version, the 64 verified rows of \texttt{ERRORS.csv}.}
 \label{tab:\groupid-errors}
 \begin{tabular}{lcccccccc}
 \toprule
 Version & E1 & E2 & E3 & E4 & E5 & E6 & E7 & E8 \\
 \midrule
-M0+A0 & 1 & 0 & 2 & 0 & 7 & 0 & 17 & 0 \\
-M2+A0 & 2 & 0 & 6 & 0 & 13 & 1 & 1 & 0 \\
-M0+A1 & 1 & 0 & 17 & 0 & 10 & 1 & 0 & 1 \\
-M2+A1 & 2 & 1 & 5 & 1 & 19 & 1 & 0 & 1 \\
+M0+A0 & 2 & 0 & 2 & 0 & 0 & 0 & 14 & 0 \\
+M2+A0 & 2 & 5 & 0 & 0 & 5 & 1 & 1 & 0 \\
+M0+A1 & 1 & 0 & 16 & 0 & 0 & 1 & 0 & 1 \\
+M2+A1 & 2 & 1 & 0 & 1 & 7 & 1 & 0 & 1 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\vspace{-0.6em}
-\noindent\todo{regenerate with \texttt{python scripts/errors\_table.py} once ERRORS.csv is signed
-off.}
-
-\paragraph{What the counts say.} The baseline's dominant failure is E7 (17 of 27): with no usable
-query it retrieves nothing relevant and abstains on questions it could have answered. Memory
-converts nearly all of that into answers --- E7 falls to 1 --- at the price of more E5, since a
-system that answers can cite wrongly while one that abstains cannot. E3 dominates M0+A1 (17): the
-brevity the SFT set taught, turning into dropped content.
+\paragraph{What the counts say.} The baseline's dominant failure is E7, 14 of its 18 rows: with
+no usable query it abstains on questions it could have answered. Memory turns almost all of that
+into answers --- E7 falls to 1 --- but those answers can be wrong, so E5 rises from 0 to 5 and E2
+from 0 to 5. That E2 appears only in the memory versions is the sharper point: you cannot name
+the wrong amending Act for a section you never retrieved, so the error class becomes
+\emph{available} only once retrieval works. The adapter's signature differs again --- E3 takes 16
+of M0+A1's 19 rows, taught brevity turning into dropped content --- while V4 concentrates in E5
+(7 of 13) and carries the only E4.
 
 \paragraph{The practice set never exercises correction.} Replaying M2 over all 100 dev
 conversations marks \textbf{zero} facts superseded: the split contains no conversation in which a
 user corrects an earlier value. Half our memory specification is untested by dev, and the absence
-of E4 there is a property of the data, not evidence that our correction handling works.
-\texttt{contrib/G08.jsonl} supplies the coverage, and is where both the E2 and the E4 come from.
+of E4 there is a property of the data, not evidence that our handling works ---
+\texttt{contrib/G08.jsonl} supplies both the coverage and the single E4.
 
 \paragraph{Trace 1 --- memory working (\texttt{G08-T4-01} turn 5, M2+A0).} Turn 1 names ``section
 460 of the Pakistan Penal Code''; turns 2--4 are irrelevant; turn 5 asks about it without
@@ -223,8 +222,8 @@ subject}, \texttt{t1 offence house-breaking/qatl/hurt} and \texttt{t2 party supe
 (owner=other)}. At turn 5 \texttt{memory\_read} returns \texttt{doc\_ids=[PPC-460]} and a hint of
 ``section 460 Pakistan Penal Code \ldots house-breaking''; \texttt{retrieve} returns
 \textbf{PPC-460}, PPC-459, PPC-458, PPC-446, PPC-456 and the answer cites PPC-460 correctly.
-Under M0 the same turn retrieves PPC-171D, SHC-122208, \ldots{} with the gold document absent,
-because the decisive fact sits in turn 1, outside the 2-turn window.
+Under M0 it retrieves PPC-171D, SHC-122208, \ldots{} with the gold document absent, because the
+decisive fact sits in turn 1, outside the 2-turn window.
 
 \paragraph{Trace 2 --- the adapter overriding corrected memory (\texttt{G08-T3-01} turn 6,
 M2+A1).} The project's only E4, and clean because the memory text, the query and the retrieved
