@@ -1,0 +1,292 @@
+% =====================================================================
+% QanoonArena - AI-4016 Assignment 3 - Step 6 paper section
+% Group G08.  Compile:  pdflatex section.tex
+% =====================================================================
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+
+\newcommand{\groupid}{G08}
+\newcommand{\memtype}{M2 (structured fact memory)}
+\newcommand{\traintype}{A1 (QLoRA SFT)}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+% tighter float spacing so the body fits the 3-page limit
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{1pt}
+\setlength{\textfloatsep}{7pt}
+\setlength{\intextsep}{7pt}
+
+\title{QanoonArena: \memtype{} with \traintype{}\\[2pt]\large Group \groupid{}}
+\author{Talha Qamar (i230013) \quad Hassan Abid (i230064) \quad Syed Mustafa (i230661)}
+\date{AI-4016 Agentic AI, Fall 2026, FAST-NUCES Islamabad}
+
+\begin{document}
+\maketitle
+\vspace{-1.2em}
+
+\section{Method}
+\label{sec:\groupid-method}
+
+\subsection{Memory}
+
+Our memory (\texttt{agent/memory/m2\_facts.py}) is one flat table per conversation. Each row is a
+typed fact taken from \emph{what the user said}, never from the bot's answer or a retrieved
+document: \texttt{\{type, value, turn, owner, doc\_id, superseded\_by, replaces, corrected\}},
+over eleven types from \texttt{section\_ref} and \texttt{case\_ref} down to \texttt{place}. Only
+\texttt{section\_ref} and \texttt{case\_ref} carry a \texttt{doc\_id}, set when the reference
+resolves to a document that exists in the corpus. Those ids are returned in
+\texttt{MemoryRead.doc\_ids} and enter \texttt{allowed\_ids}, so citing a section the user named
+themselves counts as grounded.
+
+\paragraph{Write.} Facts are extracted by regular expressions from the user message only, every
+turn, in \texttt{memory\_write}. Never written: the bot's answer, its citations, retrieved text,
+BM25 scores. Meta turns (``Please keep your answer short.'') are matched by a chit-chat pattern
+and skipped; a value the user is \emph{rejecting} (``\ldots not in the afternoon'') is caught by a
+negation check and never stored. Duplicates refresh the existing row's \texttt{turn} rather than
+being re-added, so repetition counts as recency. A correction cue (\emph{sorry}, \emph{actually},
+\emph{I meant}) makes each fact in that turn replace the newest live fact of the same type
+\emph{from an earlier turn}; the old row gets \texttt{superseded\_by}, the new one
+\texttt{corrected}, and superseded rows are never read back. Restricting replacement to earlier
+turns matters: a correction turn often names several values of one type, and letting them
+supersede each other leaves the last one parsed standing --- in \texttt{G08-T3-01}, the stale
+``in the afternoon''.
+
+\paragraph{Read.} The top 8 live facts are rendered one per line with their turn number, ranked
+by the Lecture~10 rule applied at read rather than write time: score $=0.40r+0.25c+0.35i$ over
+relevance (share of the fact's content words in the current question), recency
+($e^{-0.35\Delta t}$) and a per-type importance weight (\texttt{section\_ref} 1.00 down to
+\texttt{place} 0.35). A fact owned by another party is multiplied by 0.35, a corrected fact by
+1.15, so the corrected value leads the block. Lines are added highest-first until
+\texttt{memory\_budget\_tokens} (768); our memory uses about 25 tokens per turn, so the budget
+never binds.
+
+\paragraph{The retrieval hint.} The top 3 user-owned facts of type \texttt{section\_ref},
+\texttt{case\_ref}, \texttt{subject}, \texttt{offence}, \texttt{party\_role} or
+\texttt{act\_ref}, capped at 300 characters, are appended to the BM25 query. Dates, places and
+party names are excluded deliberately: they add noise without discriminating between sections.
+This is the component that carries our result (Section~\ref{sec:\groupid-results}). A model-free
+probe (\texttt{agent.probe}, BM25 only) puts the gold citation in the top-5 on 48.8\% of scored
+turns under M0 and 98.8\% under M2; on memory-dependent turns alone, 0.0\% and 100.0\%.
+
+\subsection{Training}
+
+A1, QLoRA SFT, no DPO. \texttt{harness.build\_sft\_data} on the train split gave \textbf{1851}
+prompt--completion pairs against the cap of 2000, with \texttt{completion\_only\_loss=True} so
+loss is never taken on the documents in the prompt; the leakage checker reported \texttt{OK: no
+overlap with evaluation questions.} Hyperparameters are exactly \texttt{harness/config.yaml}: 2
+epochs, LoRA $r{=}16$, $\alpha{=}32$, dropout 0.05, lr $2\times10^{-4}$ (cosine, warmup 0.03),
+max sequence length 2048, \texttt{Qwen/Qwen3-4B-Instruct-2507} in 4-bit NF4 with double
+quantisation and fp16 compute, LoRA on all seven projection matrices. 464 optimizer steps at
+effective batch 8 ($1\times8$; the micro-batch split is not fixed by \texttt{config.yaml}), 7.02
+GPU-hours on one Kaggle T4. Adapter hash \texttt{e9e86ac543bb}; link:
+\todo{paste the HF or Drive link, also in MODEL\_CARD.md}.
+
+\subsection{Citation monitor}
+
+\texttt{agent/cite\_check.py} checks every citation against \texttt{allowed\_ids} (the retrieved
+set plus any user-supplied \texttt{doc\_id}), separating \emph{invalid} (absent from the corpus)
+from \emph{unseen} (real but never retrieved). Replaying stored answers under all five policies
+with \texttt{agent/cite\_ab.py} selected \textbf{\texttt{drop}}: on V4 it takes the ungrounded
+rate from 0.09 to 0.00 at an unchanged score of 90.60, so it is free. That \texttt{none},
+\texttt{flag} and \texttt{invalid} all leave the rate at 0.09 tells us V4's ungrounded citations
+are real section ids never retrieved, not fabricated ones. \texttt{block} is the only costly
+policy, and badly so --- 83.49, because suppressing the answer destroys abstain F1
+($1.00\rightarrow0.82$) and accuracy ($0.86\rightarrow0.80$).
+
+\section{Results}
+\label{sec:\groupid-results}
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Four versions of group \groupid{} on the practice set (mean of 3 seeds, 95\% CI).}
+\label{tab:\groupid-main}
+\begin{tabular}{lcccccr}
+\toprule
+Version & Score & Accuracy & Citation F1 & Abstain F1 & Memory recall & Tokens/turn \\
+\midrule
+M0+A0 & 62.36 [55.08, 69.36] & 0.65 & 0.52 & 0.62 & 0.33 & 1697 \\
+M2+A0 & \textbf{89.64} [84.21, 94.10] & 0.85 & 0.92 & 0.95 & 0.82 & 1389 \\
+M0+A1 & 60.22 [54.98, 65.57] & 0.54 & 0.48 & 1.00 & 0.11 & 1605 \\
+M2+A1 & 88.18 [83.99, 92.12] & 0.83 & 0.84 & 1.00 & 0.83 & 1357 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{-0.6em}
+\paragraph{Effects.} Memory \textbf{+27.69} [+21.63, +33.45]; training \textbf{$-$1.61}
+[$-$5.76, +2.46]; interaction \textbf{+0.71} [$-$6.44, +7.57]. Memory is the only factor that
+moves the score, by more than a quarter of the scale. Training is indistinguishable from zero and
+leans negative. The interaction spans zero and is wide, so the factors neither reinforce nor
+cancel --- they act on different parts of the task, which per-family accuracy shows directly:
+memory lifts T3 from 0.28 to 0.90 and T4 from 0.37 to 0.73 while leaving T1, T2 and T5 untouched,
+whereas the adapter changes only T2 ($0.75\rightarrow0.60$) and T5 ($0.95\rightarrow1.00$), both
+memory-independent.
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Ablation (seed 13, 100 turns). \texttt{QA\_M2\_HINT=0} keeps the fact table in the
+prompt and removes it from the query only.}
+\label{tab:\groupid-ablation}
+\begin{tabular}{llccc}
+\toprule
+Setting & Retrieval query is & Score & Memory recall & Tokens/turn \\
+\midrule
+M2+A0, hint off & the user turn only & 51.56 & 0.025 & 1402 \\
+M0+A0 baseline & user turn $+$ last 2 turns verbatim & 63.19 & 0.350 & 1697 \\
+M2+A0, hint on (default) & user turn $+$ top-3 facts & \textbf{88.90} & 0.800 & 1389 \\
+M2+A1, hint off & the user turn only & 63.15 & 0.100 & 1361 \\
+M2+A1, hint on (default) & user turn $+$ top-3 facts & \textbf{90.60} & 0.900 & 1356 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{-0.6em}
+\paragraph{Reading the ablation.} \texttt{USE\_HINT} gates \texttt{retrieval\_hint} only; the
+fact table and \texttt{doc\_ids} still reach the prompt, yet memory recall collapses from 0.800
+to 0.025. \textbf{The model is not reading the facts.} Our entire memory gain is a retrieval
+effect: the facts matter because they change which five documents BM25 returns. One caveat we
+state rather than hide --- M0 is not ``no memory'', since \texttt{m0\_window.py} already builds a
+hint from the last two user turns. These rows are therefore a ladder of \emph{query quality}: a
+targeted fact query beats a crude recent-text query by about 26 points and a crude query beats no
+steering by about 12, which is why hint-off falls \emph{below} the baseline.
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Cost per version (practice set, 3-seed mean). The two A1 versions share one adapter.}
+\label{tab:\groupid-cost}
+\begin{tabular}{lccc}
+\toprule
+Version & Latency p50 (ms) & Latency p95 (ms) & Training GPU-hours \\
+\midrule
+M0+A0 & 8576 & 19163 & 0 \\
+M2+A0 & 7481 & 19176 & 0 \\
+M0+A1 & 8896 & 16307 & 7.0 \\
+M2+A1 & 8533 & 18145 & 7.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{-0.6em}
+Memory \emph{reduces} cost: M2+A0 is fastest at p50 and uses 308 fewer tokens per turn than the
+baseline, because a better-targeted query returns shorter chunks --- the 25 tokens the fact table
+adds are repaid several times over. All four versions also ran on
+\texttt{secret\_test\_questions.jsonl} (371 conversations, 931 turns) under all three seeds:
+11{,}172 predictions, every run on the \texttt{hf} backend, trace bundle validating at 67{,}032
+spans. Gold is withheld, so we report no score for them.
+
+\section{Analysis}
+\label{sec:\groupid-analysis}
+
+\begin{table}[h]
+\centering\footnotesize
+\caption{Labelled failures per version (codes E1--E8, from \texttt{ERRORS.csv}).}
+\label{tab:\groupid-errors}
+\begin{tabular}{lcccccccc}
+\toprule
+Version & E1 & E2 & E3 & E4 & E5 & E6 & E7 & E8 \\
+\midrule
+M0+A0 & 1 & 0 & 2 & 0 & 7 & 0 & 17 & 0 \\
+M2+A0 & 2 & 0 & 6 & 0 & 13 & 1 & 1 & 0 \\
+M0+A1 & 1 & 0 & 17 & 0 & 10 & 1 & 0 & 1 \\
+M2+A1 & 2 & 1 & 5 & 1 & 19 & 1 & 0 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{-0.6em}
+\noindent\todo{regenerate with \texttt{python scripts/errors\_table.py} once ERRORS.csv is signed
+off.}
+
+\paragraph{What the counts say.} The baseline's dominant failure is E7 (17 of 27): with no usable
+query it retrieves nothing relevant and abstains on questions it could have answered. Memory
+converts nearly all of that into answers --- E7 falls to 1 --- at the price of more E5, since a
+system that answers can cite wrongly while one that abstains cannot. E3 dominates M0+A1 (17): the
+brevity the SFT set taught, turning into dropped content.
+
+\paragraph{The practice set never exercises correction.} Replaying M2 over all 100 dev
+conversations marks \textbf{zero} facts superseded: the split contains no conversation in which a
+user corrects an earlier value. Half our memory specification is untested by dev, and the absence
+of E4 there is a property of the data, not evidence that our correction handling works.
+\texttt{contrib/G08.jsonl} supplies the coverage, and is where both the E2 and the E4 come from.
+
+\paragraph{Trace 1 --- memory working (\texttt{G08-T4-01} turn 5, M2+A0).} Turn 1 names ``section
+460 of the Pakistan Penal Code''; turns 2--4 are irrelevant; turn 5 asks about it without
+repeating the number. After turn 4 memory holds \texttt{t1 section\_ref [PPC-460]}, \texttt{t1
+subject}, \texttt{t1 offence house-breaking/qatl/hurt} and \texttt{t2 party supervisor
+(owner=other)}. At turn 5 \texttt{memory\_read} returns \texttt{doc\_ids=[PPC-460]} and a hint of
+``section 460 Pakistan Penal Code \ldots house-breaking''; \texttt{retrieve} returns
+\textbf{PPC-460}, PPC-459, PPC-458, PPC-446, PPC-456 and the answer cites PPC-460 correctly.
+Under M0 the same turn retrieves PPC-171D, SHC-122208, \ldots{} with the gold document absent,
+because the decisive fact sits in turn 1, outside the 2-turn window.
+
+\paragraph{Trace 2 --- the adapter overriding corrected memory (\texttt{G08-T3-01} turn 6,
+M2+A1).} The project's only E4, and clean because the memory text, the query and the retrieved
+set are \emph{byte-identical} under M2+A0 and M2+A1. Memory reads \texttt{- [turn 3] time: 3 at
+night (corrected by the user; use this value)} with the turn-1 ``3 in the afternoon'' value
+absent --- the supersede path fired --- and gold \texttt{PPC-457} sits at rank 2. M2+A0 answers
+section 457, fourteen years, \texttt{memory\_recall} 1. M2+A1 answers \texttt{PPC-454}, ten years
+--- the section \emph{without} the night element, i.e.\ the question as originally asked ---
+\texttt{memory\_recall} 0. Everything upstream of \texttt{generate} was identical, so the adapter
+is the only possible cause: memory held the corrected value, flagged it and ranked it first, and
+the fine-tuned model ignored it.
+
+\section{Limitations and ethics}
+
+This system must not be used as legal advice: a retrieval-and-citation exercise over a fixed
+corpus, with no notion of jurisdiction, currency of law or procedural posture, never reviewed by
+a lawyer. Two failures are the dangerous kind, undetectable by a lay user. On
+\texttt{G08-T5-01} V4 answered that ``the maximum rent increase a landlord in Karachi can impose
+each year is 10\%'' --- an invented figure with no citation, where the gold answer is to abstain
+because the Sindh Rented Premises Ordinance 1979 is not in the corpus. On \texttt{G08-T4-01} V4
+attributed section 460 PPC to the Amendment Act of 1980 rather than Act II of 1997: a real but
+superseded amendment from the correct document, wrong in a way that reads plausible. The same
+adapter scores abstain F1 1.000 on dev, so that caution is a property of the dev distribution,
+not of the model. Three further limits: the ablation is seed 13 only; the memory gain is a
+retrieval effect and would not transfer where BM25 is not the bottleneck; and V4's seed spread on
+dev was 7.05 points against $\le1.35$ elsewhere, so single-seed claims about it are unsafe.
+
+\paragraph{Deviations.} None. \texttt{harness/} is unmodified and every value fixed by
+\texttt{config.yaml} was used as given. Two things that are \emph{not} deviations:
+\texttt{transformers} is pinned \texttt{>=4.51,<5} because the frozen
+\texttt{harness/backends.py} indexes the tensor from \texttt{apply\_chat\_template}, which
+transformers~5 changed to a \texttt{BatchEncoding}; and the $1\times8$ micro-batch split is the
+starter notebook's value, not fixed by \texttt{config.yaml}. The three seeds ran as three
+separate Kaggle commits rather than one \texttt{--all-seeds} process, which changes scheduling
+only.
+
+\section*{Contributions}
+\vspace{-0.3em}
+\begin{itemize}[leftmargin=*,nosep]
+\item Talha Qamar (i230013): \todo{what they built, ran and wrote}
+\item Hassan Abid (i230064): \todo{what they built, ran and wrote}
+\item Syed Mustafa (i230661): \todo{what they built, ran and wrote}
+\end{itemize}
+
+\appendix
+\section{Appendix}
+
+\paragraph{Reproduction.} \texttt{config\_hash f1c935f7080e}, \texttt{corpus\_hash 6e449a2a1669},
+adapter \texttt{e9e86ac543bb}, seeds 13/42/2026. Practice set: \texttt{bash scripts/run\_all.sh
+G08 M2 A1 ./adapters/a1}. Competition set: \texttt{python -m harness.evaluate --group G08
+--memory M2 --adapter A1 --adapter-path ./adapters/a1 --split test --questions
+secret\_test\_questions.jsonl --all-seeds}.
+
+\paragraph{Seed stability on the competition set.} All three seeds give an identical answer on
+59.9\% of turns for M2+A1 and 48.1\% for M0+A1, against 33.1\% for M2+A0 and 24.6\% for M0+A0.
+Fine-tuning made generation markedly more seed-stable, which sits in tension with V4's large
+score spread on dev and suggests that spread is concentrated in a few high-leverage turns rather
+than spread thinly across many.
+
+\paragraph{Parse failures.} All three in the project have \texttt{tokens\_out} of exactly 384,
+the \texttt{max\_new\_tokens} cap: \texttt{DEV-T4-0069} turn 4 under M2+A0 seed 42, and
+\texttt{G08-T1-01} turn 1 under both A1 versions. Every E8 we have is one mechanism --- a
+degenerate repetition loop running into the generation cap.
+
+\end{document}
